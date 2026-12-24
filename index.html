@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>我的保養櫃</title>
+<title>保養與生活用品櫃</title>
 <style>
   :root{
     --bg:#f7f3ef; --card:#fffdfb; --ink:#4a4245; --sub:#8d8286; --line:#e9e0da;
@@ -54,7 +54,8 @@
   .tag.bad{background:#c4776f;color:#fff}
   textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 10px;width:100%;margin-top:4px;resize:vertical}
   .shot{width:72px;height:72px;border-radius:14px;object-fit:cover;flex:none}
-  #zones button{padding:7px 2px;font-size:13px}
+  #zones{display:grid;grid-template-columns:repeat(3,1fr)}
+  #zones button{padding:7px 2px}
   .stock{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:13px}
   .stock button{padding:2px 11px;font-size:13px}
   .logcard{margin-top:10px}
@@ -81,7 +82,7 @@
 
   <section id="today">
     <div class="row between">
-      <div><h1>我的保養櫃</h1><div class="sub" id="date"></div></div>
+      <div><h1>保養與生活用品櫃</h1><div class="sub" id="date"></div></div>
     </div>
     <div class="weather" aria-live="polite">
       <div class="name" id="weatherNow">天氣查詢中…</div>
@@ -192,8 +193,9 @@
 const REMOVERS = ['眼唇卸妝液','卸妝油','卸妝膏','卸妝乳','卸妝水'];
 const CATS = ['卸妝','洗面','化妝水','面膜','精華','眼霜','乳液・乳霜','防曬','藥膏・局部','彩妝','牙刷','牙膏','漱口水','洗髮','護髮','其他清潔'];
 // 清潔用品放清潔用品區；彩妝和清潔用品只管理效期與庫存，不排進每日保養
-const CLEANING = ['牙刷','牙膏','漱口水','洗髮','護髮','其他清潔'];
-const NOT_CARE = ['彩妝', ...CLEANING];
+const CLEANING = ['牙刷','牙膏','漱口水','其他清潔'];
+const HAIR = ['洗髮','護髮'];
+const NOT_CARE = ['彩妝', ...HAIR, ...CLEANING];
 const COLORS = {'洗面':'#dfe8ee','化妝水':'#e2ebe3','精華':'#f5ebd0','乳液・乳霜':'#f4e2e2','防曬':'#f7e3d3','藥膏・局部':'#e8e0ee','面膜':'#d9ebe8','卸妝':'#e6e3f0','眼霜':'#f3e6da','彩妝':'#f6dde6','牙刷':'#dde9f0','牙膏':'#e0eee8','漱口水':'#d8eef0','洗髮':'#ece6d6','護髮':'#e9e4d8','其他清潔':'#e8e8e8'};
 // area：局部或全臉；time：am 早、pm 晚；when：適用狀況
 const DEMO = [
@@ -394,10 +396,11 @@ function render(){
   chips($('time'), [['am','☀️ 早上'],['pm','🌙 晚上']], v=>v===time, v=>time=v);
   chips($('cond'), [['長痘時','長痘'],['乾燥時','乾燥'],['泛紅時','泛紅']], v=>conds.has(v), v=>conds.has(v)?conds.delete(v):conds.add(v));
   chips($('lists'), [['全部','全部'],['好用','好用'],['想買','想買'],['不適合','避開']], v=>v===listName, v=>listName=v);
-  chips($('zones'), [['mine','我的'],['stock','庫存區'],['kids','小孩用品區'],['clean','清潔用品區']], v=>v===zone, v=>{ zone=v; cat='全部'; });
-  const zoneCats = CATS.filter(c=> zone==='clean' ? CLEANING.includes(c) : zone==='mine' ? !CLEANING.includes(c) : true);
+  chips($('zones'), [['mine','保養'],['makeup','彩妝'],['hair','髮品'],['clean','清潔'],['kids','小孩'],['stock','庫存']], v=>v===zone, v=>{ zone=v; cat='全部'; });
+  const zoneCats = CATS.filter(c=> zone==='mine' ? !NOT_CARE.includes(c) : zone==='makeup' ? c==='彩妝' : zone==='hair' ? HAIR.includes(c) : zone==='clean' ? CLEANING.includes(c) : true);
   chips($('cats'), ['全部',...zoneCats].map(c=>[c,c]), v=>v===cat, v=>cat=v);
-  chips($('tabs'), [['today','本日'],['items','保養品'],['log','記錄'],['setting','設定']], v=>v===tab, v=>{tab=v; scrollTo(0,0);});
+  $('cats').classList.toggle('hidden', zoneCats.length<2);
+  chips($('tabs'), [['today','本日'],['items','保養品'],['setting','設定']], v=>v===tab, v=>{tab=v; scrollTo(0,0);});
   ['today','items','edit','log','logedit','setting'].forEach(id=>$(id).classList.toggle('hidden', id!==tab));
   $('nav').classList.toggle('hidden', tab==='edit' || tab==='logedit');
 
@@ -414,8 +417,8 @@ function render(){
 }
 const sorted = () => [...items].sort((a,b)=>a.rank-b.rank);
 
-// 我的：不含小孩與清潔用品；庫存區：所有有備品的
-const inZone = p => zone==='stock' ? p.stock>0 : zone==='kids' ? !!p.kids : zone==='clean' ? CLEANING.includes(p.cat) : !p.kids && !CLEANING.includes(p.cat);
+// 保養、彩妝、髮品、清潔照分類分區；小孩、庫存跨分類
+const inZone = p => zone==='stock' ? p.stock>0 : zone==='kids' ? !!p.kids : zone==='clean' ? CLEANING.includes(p.cat) : zone==='hair' ? HAIR.includes(p.cat) : zone==='makeup' ? p.cat==='彩妝' && !p.kids : !p.kids && !NOT_CARE.includes(p.cat);
 function renderList(){
   const q = $('search').value.trim().toLowerCase();
   const shown = sorted().filter(p=>(cat==='全部' || p.cat===cat) && (listName==='全部' || p.verdict===listName) && inZone(p) && p.name.toLowerCase().includes(q));
@@ -490,7 +493,7 @@ function openForm(p){
   $('remove').classList.toggle('hidden', !p);
   $('formError').classList.add('hidden');
   $('save').disabled = false;
-  const v = p || {name:'', cat: zone==='clean' ? '牙膏' : '洗面', area:'全臉', time:['am','pm'], when:'每天', opened:'', exp:'', pao:'', status:'使用中', photo:'', stock:''};
+  const v = p || {name:'', cat: {makeup:'彩妝', hair:'洗髮', clean:'牙膏'}[zone] || '洗面', area:'全臉', time:['am','pm'], when:'每天', opened:'', exp:'', pao:'', status:'使用中', photo:'', stock:''};
   ['name','cat','area','when','opened','exp','pao','status'].forEach(k=>$('f_'+k).value = v[k] || '');
   $('f_stock').value = v.stock ?? '';
   $('f_kids').checked = p ? !!p.kids : zone==='kids';
@@ -672,7 +675,7 @@ $('backup').onclick = async ()=>{
   const data = {app:'skincare-cabinet', version:1, savedAt:new Date().toISOString(), items, logs};
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
-  a.download = `保養櫃備份_${todayISO()}.json`;
+  a.download = `保養與生活用品櫃備份_${todayISO()}.json`;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
   lastBackup = Date.now();
@@ -713,7 +716,7 @@ $('restoreFile').onchange = async e=>{
     const data = JSON.parse(await file.text());
     check(data.app==='skincare-cabinet' && data.version===1 && Array.isArray(data.items) && Array.isArray(data.logs));
     newItems = data.items.map(cleanItem); newLogs = data.logs.map(cleanLog);
-  }catch(err){ return alert('這不是可用的保養櫃備份檔，沒有匯入任何資料。'); }
+  }catch(err){ return alert('這不是可用的保養與生活用品櫃備份檔，沒有匯入任何資料。'); }
   if(!confirm(`要匯入 ${newItems.length} 個產品、${newLogs.length} 筆紀錄嗎？同一筆會以備份內容覆蓋。`)) return;
   // 舊備份沒有庫存欄位時，保留目前記的庫存
   newItems.forEach(p=>{ const old = items.find(x=>x.id===p.id); if(p.stock===undefined && old && old.stock!==undefined) p.stock = old.stock; if(p.kids===undefined && old && old.kids!==undefined) p.kids = old.kids; });

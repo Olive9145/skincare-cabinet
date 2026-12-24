@@ -503,7 +503,7 @@ const inZone = p => zone==='kids' ? !!p.kids : zone==='clean' ? CLEANING.include
 const inUse = p => p.status==='使用中' || p.status==='試用中';
 // 快用完：使用中但沒有備品（試用品不算），或半年內到期
 const restock = p => p.verdict!=='不適合' && ((inUse(p) && !(p.stock>0) && !/試用品/.test(p.name)) || (daysLeft(p)!==null && daysLeft(p)<=180));
-const needsDate = p => !p.demo && (!p.exp || (inUse(p) && !p.opened));
+const needsDate = p => !p.demo && !p.exp;
 const inState = p => state==='全部' || (state==='使用中' ? inUse(p) : state==='該補貨' ? restock(p) : state==='待補效期' ? needsDate(p) : p.status==='未開封' || p.stock>0);
 // 未拆封數量：有庫存照庫存算，沒填庫存但還沒開封算 1 個
 const unopened = p => p.stock>0 ? p.stock : p.status==='未開封' && p.stock!==0 ? 1 : 0;
@@ -589,13 +589,12 @@ function renderList(){
     });
     card.appendChild(stock);
     if(state==='該補貨') card.insertAdjacentHTML('beforeend', `<div class="sub">${daysLeft(p)!==null && daysLeft(p)<=180 ? (daysLeft(p)<0 ? '已過期' : daysLeft(p)+' 天後到期') : '沒有備品'}</div>`);
-    if(state==='待補效期') [['exp','效期'],['opened','開封日']].forEach(([key,label])=>{
-      if(p[key] || (key==='opened' && !inUse(p))) return;
+    if(state==='待補效期'){
       const l = document.createElement('label');
-      l.innerHTML = `${label}<input type="date">`;
-      l.lastChild.onchange = e=>{ if(/^20\d\d-\d\d-\d\d$/.test(e.target.value)) saveChange(p, {[key]:e.target.value}); };
+      l.innerHTML = '效期<input type="date">';
+      l.lastChild.onchange = e=>{ if(/^20\d\d-\d\d-\d\d$/.test(e.target.value)) saveChange(p, {exp:e.target.value}); };
       card.appendChild(l);
-    });
+    }
     list.appendChild(card);
   });
 }

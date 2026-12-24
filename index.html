@@ -95,10 +95,19 @@
     <div id="routine"></div>
   </section>
 
+  <section id="mask" class="hidden">
+    <h1>面膜</h1>
+    <p class="sub" id="maskInfo"></p>
+    <button id="maskUndo" class="hidden" style="margin-bottom:8px"></button>
+    <div id="maskList"></div>
+  </section>
+
   <section id="items" class="hidden">
-    <div class="row between"><h1>我的保養品</h1><button class="primary" id="add">＋ 新增</button></div>
+    <div class="row between"><h1>保養櫃</h1><button class="primary" id="add">＋ 新增</button></div>
     <div class="seg" id="zones"></div>
     <input id="search" type="search" placeholder="搜尋名稱" aria-label="搜尋名稱" style="margin-top:12px">
+    <h2>狀態</h2>
+    <div class="chips" id="states"></div>
     <h2>清單</h2>
     <div class="chips" id="lists"></div>
     <h2>分類</h2>
@@ -125,6 +134,7 @@
       <label>擦的範圍<select id="f_area"><option>全臉</option><option>局部</option></select></label>
       <label>使用時段</label>
       <div class="checks"><label><input type="checkbox" id="f_am">早上</label><label><input type="checkbox" id="f_pm">晚上</label></div>
+      <label>適用膚況（可不填）<input id="f_skin" maxlength="60" autocomplete="off"></label>
       <label>什麼時候用<select id="f_when"><option>每天</option><option>長痘時</option><option>乾燥時</option><option>泛紅時</option></select></label>
       <label>特性（天氣和膚況挑選用，可不勾）</label>
       <div class="checks"><label><input type="checkbox" id="f_t0">保濕</label><label><input type="checkbox" id="f_t1">清爽</label><label><input type="checkbox" id="f_t2">舒緩</label></div>
@@ -191,12 +201,12 @@
 
 <script>
 const REMOVERS = ['眼唇卸妝液','卸妝油','卸妝膏','卸妝乳','卸妝水'];
-const CATS = ['卸妝','洗面','化妝水','面膜','精華','眼霜','乳液・乳霜','防曬','藥膏・局部','彩妝','牙刷','牙膏','漱口水','洗髮','護髮','其他清潔'];
+const CATS = ['卸妝','洗面','化妝水','面膜','精華','眼霜','乳液・乳霜','唇部保養','防曬','藥膏・局部','彩妝','牙刷','牙膏','漱口水','洗髮','護髮','其他清潔'];
 // 清潔用品放清潔用品區；彩妝和清潔用品只管理效期與庫存，不排進每日保養
 const CLEANING = ['牙刷','牙膏','漱口水','其他清潔'];
 const HAIR = ['洗髮','護髮'];
 const NOT_CARE = ['彩妝', ...HAIR, ...CLEANING];
-const COLORS = {'洗面':'#dfe8ee','化妝水':'#e2ebe3','精華':'#f5ebd0','乳液・乳霜':'#f4e2e2','防曬':'#f7e3d3','藥膏・局部':'#e8e0ee','面膜':'#d9ebe8','卸妝':'#e6e3f0','眼霜':'#f3e6da','彩妝':'#f6dde6','牙刷':'#dde9f0','牙膏':'#e0eee8','漱口水':'#d8eef0','洗髮':'#ece6d6','護髮':'#e9e4d8','其他清潔':'#e8e8e8'};
+const COLORS = {'唇部保養':'#f7dfe3','洗面':'#dfe8ee','化妝水':'#e2ebe3','精華':'#f5ebd0','乳液・乳霜':'#f4e2e2','防曬':'#f7e3d3','藥膏・局部':'#e8e0ee','面膜':'#d9ebe8','卸妝':'#e6e3f0','眼霜':'#f3e6da','彩妝':'#f6dde6','牙刷':'#dde9f0','牙膏':'#e0eee8','漱口水':'#d8eef0','洗髮':'#ece6d6','護髮':'#e9e4d8','其他清潔':'#e8e8e8'};
 // area：局部或全臉；time：am 早、pm 晚；when：適用狀況
 const DEMO = [
   ['溫和洗面乳','洗面','全臉',['am','pm'],'每天','2026-09-01',12,'2028-03-01'],
@@ -214,11 +224,11 @@ const DEMO = [
   ['卸妝水','卸妝','全臉',['pm'],'每天','2026-09-15',12,'2027-11-01','使用中','卸妝水']
 ];
 let lastBackup = 0, logs = [], picked = [], editingLog = null, logPhoto = '';
-const ORDER = ['洗面','藥膏・局部','化妝水','面膜','精華','乳液・乳霜','防曬','彩妝','牙刷','牙膏','漱口水','洗髮','護髮','其他清潔'];
+const ORDER = ['洗面','藥膏・局部','化妝水','面膜','精華','乳液・乳霜','唇部保養','防曬','彩妝','牙刷','牙膏','漱口水','洗髮','護髮','其他清潔'];
 const baseRank = (c, kind) => c==='卸妝' ? (kind==='眼唇卸妝液' ? -2e13 : -1e13) : (c==='眼霜' ? ORDER.indexOf('精華')+0.5 : ORDER.indexOf(c)) * 1e13;
 let items = [], db = null, editing = null, photo = '';
 
-let time = 'am', conds = new Set(), cat = '全部', listName = '全部', zone = 'mine', tab = 'today';
+let time = 'am', conds = new Set(), cat = '全部', listName = '全部', zone = 'mine', tab = 'today', state = '全部';
 const $ = id => document.getElementById(id);
 
 const esc = t => String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -268,6 +278,7 @@ async function load(){
     items = await tx('items','readonly', s=>s.getAll());
     logs = await tx('logs','readonly', s=>s.getAll());
     lastBackup = await tx('meta','readonly', s=>s.get('lastBackup')) || 0;
+    used = await tx('meta','readonly', s=>s.get('used')) || {};
     const city = await tx('meta','readonly', s=>s.get('city'));
     if(CITIES[city]) $('city').value = city;
   }catch(e){
@@ -318,7 +329,57 @@ const traitsOf = p => p.traits ?? guessTraits(p.name);
 // 同一格每天只用一款；藥膏是治療用品，每一條各自一格，不輪替
 const slotOf = p => p.cat==='藥膏・局部' ? p.id : p.cat==='卸妝' ? (p.kind==='眼唇卸妝液' ? '眼唇卸妝' : '卸妝') : p.cat==='眼霜' ? p.cat : p.cat+p.area;
 const slotRank = p => Math.min(...items.filter(x=>slotOf(x)===slotOf(p)).map(x=>x.rank));
-let weather = null;
+let weather = null, used = {};
+const isPeel = p => /peeling|scrub|去角質/i.test(p.name);
+const PERIODIC = [['mask','面膜', p=>p.cat==='面膜' && !/粉刺貼/.test(p.name)], ['peel','去角質', p=>p.cat!=='面膜' && isPeel(p)]];
+const isPeriodic = p => p.cat==='面膜' || isPeel(p);
+const ready = p => !p.kids && p.status!=='暫停用' && p.verdict!=='不適合' && !(daysLeft(p) < 0) && (p.stock>0 || p.status!=='未開封');
+const since = key => used[key] ? dayNumber() - used[key].day : null;
+const sinceText = (key, label) => { const d = since(key); return d===null ? `還沒記錄過${label}` : d===0 ? `今天已用：${used[key].name}` : `上次${label}是 ${d} 天前（${used[key].name}）`; };
+async function saveUsed(){ try{ if(db) await tx('meta','readwrite', s=>s.put(used,'used')); }catch(e){ alert('使用紀錄沒有存成功。'); } }
+async function useOne(key, p){
+  if(!confirm(`今天用「${p.name}」？${key==='mask' && p.stock>0 ? '庫存會減 1。' : ''}`)) return;
+  const took = key==='mask' && p.stock>0;
+  used[key] = {day:dayNumber(), id:p.id, name:p.name, took, prev:used[key]};
+  await saveUsed();
+  if(took) await saveChange(p, {stock:p.stock-1}); else render();
+}
+async function undoUse(key){
+  const u = used[key]; if(!u || !confirm(`取消「${u.name}」這次使用紀錄？`)) return;
+  const p = items.find(x=>x.id===u.id);
+  if(u.prev) used[key] = u.prev; else delete used[key];
+  await saveUsed();
+  if(u.took && p) await saveChange(p, {stock:(p.stock||0)+1}); else render();
+}
+function useCard(key, p, note){
+  const el = document.createElement('div');
+  el.className = 'card step';
+  el.innerHTML = `${picture(p)}<div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${p.stock>0 ? '庫存 '+p.stock : p.status}${p.skin ? ' ・ 適用：'+esc(p.skin) : ''}</div>${note||''}${expiryTag(p)}<div><button class="use">用這款</button></div></div>`;
+  el.querySelector('.use').onclick = ()=>useOne(key, p);
+  return el;
+}
+function renderPeriodic(root){
+  PERIODIC.forEach(([key,label,test])=>{
+    const list = items.filter(p=>test(p) && ready(p));
+    if(!list.length) return;
+    const d = since(key);
+    root.insertAdjacentHTML('beforeend', `<h2>${label}（每 2–3 天）</h2>`);
+    if(d!==null && d<2){ root.insertAdjacentHTML('beforeend', `<p class="sub">${esc(sinceText(key,label))}，今晚休息。</p>`); return; }
+    const r = pickToday(list);
+    root.appendChild(useCard(key, r.p, `<span class="tag ${d>=3?'warn':''}">${d>=3 ? '該'+(key==='mask'?'敷':'做')+'了' : '今晚可以用'}</span>${r.why ? `<span class="tag">配合${r.why}</span>` : ''}`));
+  });
+}
+function renderMask(){
+  const list = sorted().filter(p=>PERIODIC[0][2](p) && ready(p));
+  $('maskInfo').textContent = sinceText('mask','面膜') + '。點「用這款」會記下今天，有庫存的會自動減 1。';
+  const u = $('maskUndo');
+  u.classList.toggle('hidden', !used.mask || since('mask')!==0);
+  if(used.mask) u.textContent = `按錯了，取消「${used.mask.name}」`;
+  u.onclick = ()=>undoUse('mask');
+  const root = $('maskList');
+  root.innerHTML = list.length ? '' : '<div class="empty">沒有可用的面膜</div>';
+  list.forEach(p=>root.appendChild(useCard('mask', p)));
+}
 function wanted(){
   const list = [];
   [['乾燥時','保濕','乾燥'],['泛紅時','舒緩','泛紅'],['長痘時','清爽','長痘']].forEach(([c,t,why])=>{ if(conds.has(c)) list.push([t,why]); });
@@ -348,7 +409,7 @@ async function move(p, dir, group){
   try{ for(const x of [...mine, ...theirs]) await putItem(x); }catch(e){ alert('順序沒有存成功，可能是空間不足。'); }
 }
 function renderRoutine(){
-  const usable = items.filter(p => !p.kids && !NOT_CARE.includes(p.cat) && p.status!=='暫停用' && p.status!=='未開封' && p.verdict!=='不適合' && !(daysLeft(p) < 0) && p.time.includes(time)
+  const usable = items.filter(p => !p.kids && !NOT_CARE.includes(p.cat) && !isPeriodic(p) && p.status!=='暫停用' && p.status!=='未開封' && p.verdict!=='不適合' && !(daysLeft(p) < 0) && p.time.includes(time)
     && (p.when==='每天' || conds.has(p.when)));
   const slots = new Map();
   usable.forEach(p=>slots.set(slotOf(p), [...(slots.get(slotOf(p))||[]), p]));
@@ -372,7 +433,7 @@ function renderRoutine(){
       el.className = 'card step';
       const {total, turns, why} = picks.get(p);
       const note = (why ? `<span class="tag">配合${why}</span>` : '') + (turns > 1 ? `<span class="tag pause">${turns} 款輪流</span>` : '');
-      el.innerHTML = `<div class="num">${++n}</div>${picture(p)}<div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${p.kind || p.cat} ・ ${p.when}</div>${note}${p.status==='試用中'?'<span class="tag">試用中</span>':''}${expiryTag(p)}</div>`;
+      el.innerHTML = `<div class="num">${++n}</div>${picture(p)}<div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${p.kind || p.cat} ・ ${p.when}${p.skin ? ' ・ 適用：'+esc(p.skin) : ''}</div>${note}${p.status==='試用中'?'<span class="tag">試用中</span>':''}${expiryTag(p)}</div>`;
       if(group.length > 1){
         const box = document.createElement('div');
         box.className = 'move';
@@ -389,19 +450,21 @@ function renderRoutine(){
       root.appendChild(el);
     });
   });
+  if(time==='pm') renderPeriodic(root);
   if(time==='am' && !today.some(p=>p.cat==='防曬'))
     root.insertAdjacentHTML('beforeend','<div class="alert">目前沒有可用的防曬（過期、暫停或不適合的不會列出）。</div>');
 }
 function render(){
   chips($('time'), [['am','☀️ 早上'],['pm','🌙 晚上']], v=>v===time, v=>time=v);
   chips($('cond'), [['長痘時','長痘'],['乾燥時','乾燥'],['泛紅時','泛紅']], v=>conds.has(v), v=>conds.has(v)?conds.delete(v):conds.add(v));
+  chips($('states'), [['全部','全部'],['使用中','使用中'],['未拆封','未拆封']], v=>v===state, v=>state=v);
   chips($('lists'), [['全部','全部'],['好用','好用'],['想買','想買'],['不適合','避開']], v=>v===listName, v=>listName=v);
   chips($('zones'), [['mine','保養'],['makeup','彩妝'],['hair','髮品'],['clean','清潔'],['kids','小孩'],['stock','庫存']], v=>v===zone, v=>{ zone=v; cat='全部'; });
   const zoneCats = CATS.filter(c=> zone==='mine' ? !NOT_CARE.includes(c) : zone==='makeup' ? c==='彩妝' : zone==='hair' ? HAIR.includes(c) : zone==='clean' ? CLEANING.includes(c) : true);
   chips($('cats'), ['全部',...zoneCats].map(c=>[c,c]), v=>v===cat, v=>cat=v);
   $('cats').classList.toggle('hidden', zoneCats.length<2);
-  chips($('tabs'), [['today','本日'],['items','保養品'],['setting','設定']], v=>v===tab, v=>{tab=v; scrollTo(0,0);});
-  ['today','items','edit','log','logedit','setting'].forEach(id=>$(id).classList.toggle('hidden', id!==tab));
+  chips($('tabs'), [['today','本日'],['mask','面膜'],['items','保養櫃'],['setting','設定']], v=>v===tab, v=>{tab=v; scrollTo(0,0);});
+  ['today','mask','items','edit','log','logedit','setting'].forEach(id=>$(id).classList.toggle('hidden', id!==tab));
   $('nav').classList.toggle('hidden', tab==='edit' || tab==='logedit');
 
   const soon = items.filter(p=>{const d=daysLeft(p); return p.verdict!=='不適合' && d!==null && d<=30;});
@@ -411,6 +474,7 @@ function render(){
     $('alerts').insertAdjacentHTML('beforeend', `<div class="alert">${lastBackup?'超過 30 天沒備份了':'你還沒備份過'}，到「設定」按「下載備份」。</div>`);
   $('backupInfo').textContent = lastBackup ? `上次下載備份：${new Date(lastBackup).toLocaleDateString('zh-TW')}` : '還沒下載過備份。';
   renderRoutine();
+  renderMask();
   renderList();
   $('clearDemo').classList.toggle('hidden', !items.some(p=>p.demo));
   renderLogs();
@@ -419,9 +483,11 @@ const sorted = () => [...items].sort((a,b)=>a.rank-b.rank);
 
 // 保養、彩妝、髮品、清潔照分類分區；小孩、庫存跨分類
 const inZone = p => zone==='stock' ? p.stock>0 : zone==='kids' ? !!p.kids : zone==='clean' ? CLEANING.includes(p.cat) : zone==='hair' ? HAIR.includes(p.cat) : zone==='makeup' ? p.cat==='彩妝' && !p.kids : !p.kids && !NOT_CARE.includes(p.cat);
+// 未拆封：本身還沒開，或有備品庫存
+const inState = p => state==='全部' || (state==='使用中' ? p.status==='使用中' || p.status==='試用中' : p.status==='未開封' || p.stock>0);
 function renderList(){
   const q = $('search').value.trim().toLowerCase();
-  const shown = sorted().filter(p=>(cat==='全部' || p.cat===cat) && (listName==='全部' || p.verdict===listName) && inZone(p) && p.name.toLowerCase().includes(q));
+  const shown = sorted().filter(p=>(cat==='全部' || p.cat===cat) && (listName==='全部' || p.verdict===listName) && inZone(p) && inState(p) && p.name.toLowerCase().includes(q));
   const list = $('list');
   list.innerHTML = shown.length ? '' : '<div class="empty">沒有符合的產品</div>';
   shown.forEach(p=>{
@@ -429,7 +495,7 @@ function renderList(){
     card.className = 'card';
     const open = document.createElement('button');
     open.className = 'open';
-    open.innerHTML = `${picture(p)}<div class="name">${esc(p.name)}</div><div class="sub">${p.kind || p.cat}${NOT_CARE.includes(p.cat) ? '' : ' ・ '+p.area}</div>`;
+    open.innerHTML = `${picture(p)}<div class="name">${esc(p.name)}</div><div class="sub">${p.kind || p.cat}${NOT_CARE.includes(p.cat) ? '' : ' ・ '+p.area}</div>${p.skin ? `<div class="sub">適用：${esc(p.skin)}</div>` : ''}`;
     open.onclick = ()=>openForm(p);
     card.appendChild(open);
     const verdictTag = {'好用':'<span class="tag">👍 好用</span>', '想買':'<span class="tag">適合，想買</span>', '不適合':'<span class="tag bad">不適合</span>'}[p.verdict] || '';
@@ -496,6 +562,7 @@ function openForm(p){
   const v = p || {name:'', cat: {makeup:'彩妝', hair:'洗髮', clean:'牙膏'}[zone] || '洗面', area:'全臉', time:['am','pm'], when:'每天', opened:'', exp:'', pao:'', status:'使用中', photo:'', stock:''};
   ['name','cat','area','when','opened','exp','pao','status'].forEach(k=>$('f_'+k).value = v[k] || '');
   $('f_stock').value = v.stock ?? '';
+  $('f_skin').value = v.skin || '';
   $('f_kids').checked = p ? !!p.kids : zone==='kids';
   $('f_am').checked = v.time.includes('am');
   $('f_pm').checked = v.time.includes('pm');
@@ -536,7 +603,7 @@ $('f_camera').onchange = $('f_photo').onchange = async e=>{
 // 換分類時帶入常見的預設值，之後仍可改
 $('f_cat').onchange = ()=>{
   const c = $('f_cat').value;
-  $('f_area').value = c==='藥膏・局部' || c==='眼霜' ? '局部' : '全臉';
+  $('f_area').value = c==='藥膏・局部' || c==='眼霜' || c==='唇部保養' ? '局部' : '全臉';
   $('kindRow').classList.toggle('hidden', c!=='卸妝');
   if(c==='卸妝') setKindArea();
   $('f_am').checked = c!=='面膜' && c!=='卸妝';
@@ -560,7 +627,7 @@ $('form').onsubmit = async e=>{
     id: editing ? editing.id : String(Date.now()),
     demo: false, verdict: editing ? editing.verdict || '' : '', name, cat:c, kind, area:$('f_area').value, time:t, when:$('f_when').value,
     opened:$('f_opened').value, exp:$('f_exp').value, pao, status:$('f_status').value, photo, kids: $('f_kids').checked,
-    traits: TRAITS.filter((t,i)=>$('f_t'+i).checked), stock,
+    traits: TRAITS.filter((t,i)=>$('f_t'+i).checked), stock, skin: $('f_skin').value.trim(),
     rank: editing && editing.cat===c && (editing.kind||'')===kind ? editing.rank : baseRank(c,kind)+Date.now()
   };
   $('save').disabled = true;
@@ -698,6 +765,7 @@ function cleanItem(p){
     && ['','好用','想買','不適合'].includes(x.verdict) && isPhoto(x.photo) && Number.isFinite(x.rank));
   if(p.stock!==undefined && p.stock!==''){ check(Number.isInteger(p.stock) && p.stock>=0 && p.stock<=999); x.stock = p.stock; }
   if(p.traits!==undefined){ check(Array.isArray(p.traits) && p.traits.every(t=>TRAITS.includes(t))); x.traits = p.traits; }
+  if(p.skin!==undefined){ check(isText(p.skin)); x.skin = p.skin; }
   if(p.kids!==undefined){ check(typeof p.kids==='boolean'); x.kids = p.kids; }
   return x;
 }
@@ -715,7 +783,9 @@ $('restoreFile').onchange = async e=>{
   try{
     const data = JSON.parse(await file.text());
     check(data.app==='skincare-cabinet' && data.version===1 && Array.isArray(data.items) && Array.isArray(data.logs));
-    newItems = data.items.map(cleanItem); newLogs = data.logs.map(cleanLog);
+    newItems = data.items.map(cleanItem);
+    (data.patches || []).forEach(c=>{ const old = items.find(x=>x.id===c.id); if(old) newItems.push(cleanItem({...old, ...c})); });
+    newLogs = data.logs.map(cleanLog);
   }catch(err){ return alert('這不是可用的保養與生活用品櫃備份檔，沒有匯入任何資料。'); }
   if(!confirm(`要匯入 ${newItems.length} 個產品、${newLogs.length} 筆紀錄嗎？同一筆會以備份內容覆蓋。`)) return;
   // 舊備份沒有庫存欄位時，保留目前記的庫存

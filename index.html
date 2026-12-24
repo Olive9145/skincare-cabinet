@@ -120,6 +120,8 @@
       <label>使用時段</label>
       <div class="checks"><label><input type="checkbox" id="f_am">早上</label><label><input type="checkbox" id="f_pm">晚上</label></div>
       <label>什麼時候用<select id="f_when"><option>每天</option><option>長痘時</option><option>乾燥時</option><option>泛紅時</option></select></label>
+      <label>特性（天氣和膚況挑選用，可不勾）</label>
+      <div class="checks"><label><input type="checkbox" id="f_t0">保濕</label><label><input type="checkbox" id="f_t1">清爽</label><label><input type="checkbox" id="f_t2">舒緩</label></div>
       <label>開封日（還沒開封就留空）<input type="date" id="f_opened"></label>
       <label>瓶身效期（看不清楚就留空，會標「待補」）<input type="date" id="f_exp"></label>
       <label>開封後幾個月內用完（瓶身 12M 就填 12）<input type="number" id="f_pao" inputmode="numeric" min="1" max="60"></label>
@@ -297,16 +299,50 @@ function chips(el, labels, isOn, onClick){
     el.appendChild(b);
   });
 }
+// 產品特性：使用者沒設定過時，先依名稱裡的字帶入，可在表單改
+const TRAITS = ['保濕','清爽','舒緩'];
+const guessTraits = name => [['保濕',/保濕|保溼|moisturi|hydrat|nourish|aqua|atobarrier/i], ['清爽',/清爽|oil[- ]?control|fresh/i], ['舒緩',/舒緩|舒敏|calm|sooth|cica/i]]
+  .filter(([, re])=>re.test(name)).map(([t])=>t);
+const traitsOf = p => p.traits ?? guessTraits(p.name);
+// 同一格每天只用一款；藥膏是治療用品，每一條各自一格，不輪替
+const slotOf = p => p.cat==='藥膏・局部' ? p.id : p.cat==='卸妝' ? (p.kind==='眼唇卸妝液' ? '眼唇卸妝' : '卸妝') : p.cat==='眼霜' ? p.cat : p.cat+p.area;
+const slotRank = p => Math.min(...items.filter(x=>slotOf(x)===slotOf(p)).map(x=>x.rank));
+let weather = null;
+function wanted(){
+  const list = [];
+  [['乾燥時','保濕','乾燥'],['泛紅時','舒緩','泛紅'],['長痘時','清爽','長痘']].forEach(([c,t,why])=>{ if(conds.has(c)) list.push([t,why]); });
+  if(weather && weather.hum < 60) list.push(['保濕','空氣偏乾']);
+  if(weather && weather.temp >= 28 && weather.hum >= 70) list.push(['清爽','天氣悶熱']);
+  return list;
+}
+const dayNumber = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())/86400000); };
+// 先看膚況專用品，再看特性是否合適，剩下的依日期輪流
+function pickToday(list){
+  let pool = [...list].sort((a,b)=>a.id.localeCompare(b.id)), why = '';
+  const special = pool.filter(p=>p.when!=='每天');
+  if(special.length) pool = special;
+  for(const [trait, reason] of wanted()){
+    const fit = pool.filter(p=>traitsOf(p).includes(trait));
+    if(fit.length && fit.length < pool.length){ pool = fit; why = why || reason; }
+  }
+  return {p: pool[dayNumber() % pool.length], total: list.length, turns: pool.length, why};
+}
 async function move(p, dir, group){
   const other = group[group.indexOf(p)+dir];
   if(!other) return;
-  [p.rank, other.rank] = [other.rank, p.rank];
+  const a = slotRank(p), b = slotRank(other);
+  const mine = items.filter(x=>slotOf(x)===slotOf(p)), theirs = items.filter(x=>slotOf(x)===slotOf(other));
+  mine.forEach((x,i)=>x.rank = b+i); theirs.forEach((x,i)=>x.rank = a+i);
   render();
-  try{ await putItem(p); await putItem(other); }catch(e){ alert('順序沒有存成功，可能是空間不足。'); }
+  try{ for(const x of [...mine, ...theirs]) await putItem(x); }catch(e){ alert('順序沒有存成功，可能是空間不足。'); }
 }
 function renderRoutine(){
-  const today = sorted().filter(p => p.status!=='暫停用' && p.verdict!=='不適合' && !(daysLeft(p) < 0) && p.time.includes(time)
+  const usable = items.filter(p => p.status!=='暫停用' && p.verdict!=='不適合' && !(daysLeft(p) < 0) && p.time.includes(time)
     && (p.when==='每天' || conds.has(p.when)));
+  const slots = new Map();
+  usable.forEach(p=>slots.set(slotOf(p), [...(slots.get(slotOf(p))||[]), p]));
+  const picks = new Map([...slots.values()].map(list=>{ const r = pickToday(list); return [r.p, r]; }));
+  const today = [...picks.keys()].sort((a,b)=>slotRank(a)-slotRank(b));
   const groups = [
     ['清潔', p=>['卸妝','洗面'].includes(p.cat)],
     ['局部', p=>p.area==='局部' && !['卸妝','洗面','眼霜'].includes(p.cat)],
@@ -316,9 +352,6 @@ function renderRoutine(){
   const root = $('routine');
   root.innerHTML = '';
   let n = 0;
-  const either = p => p.cat==='卸妝' && p.kind!=='眼唇卸妝液';
-  const choices = today.filter(either).length;
-  let shared = 0;
   groups.forEach(([title, test])=>{
     const group = today.filter(test);
     if(!group.length) return;
@@ -326,9 +359,9 @@ function renderRoutine(){
     group.forEach(p=>{
       const el = document.createElement('div');
       el.className = 'card step';
-      const pick = choices > 1 && either(p);
-      const num = pick ? (shared || (shared = ++n)) : ++n;
-      el.innerHTML = `<div class="num">${num}</div>${picture(p)}<div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${p.kind || p.cat} ・ ${p.when}</div>${pick?'<span class="tag pause">擇一</span>':''}${p.status==='試用中'?'<span class="tag">試用中</span>':''}${expiryTag(p)}</div>`;
+      const {total, turns, why} = picks.get(p);
+      const note = (why ? `<span class="tag">配合${why}</span>` : '') + (turns > 1 ? `<span class="tag pause">${turns} 款輪流</span>` : '');
+      el.innerHTML = `<div class="num">${++n}</div>${picture(p)}<div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${p.kind || p.cat} ・ ${p.when}</div>${note}${p.status==='試用中'?'<span class="tag">試用中</span>':''}${expiryTag(p)}</div>`;
       if(group.length > 1){
         const box = document.createElement('div');
         box.className = 'move';
@@ -425,6 +458,7 @@ function openForm(p){
   $('f_am').checked = v.time.includes('am');
   $('f_pm').checked = v.time.includes('pm');
   $('f_kind').value = v.kind || REMOVERS[1];
+  TRAITS.forEach((t,i)=>$('f_t'+i).checked = p ? traitsOf(p).includes(t) : false);
   $('kindRow').classList.toggle('hidden', v.cat!=='卸妝');
   photo = v.photo; showPhoto();
   tab = 'edit'; render(); scrollTo(0,0);
@@ -482,6 +516,7 @@ $('form').onsubmit = async e=>{
     id: editing ? editing.id : String(Date.now()),
     demo: false, verdict: editing ? editing.verdict || '' : '', name, cat:c, kind, area:$('f_area').value, time:t, when:$('f_when').value,
     opened:$('f_opened').value, exp:$('f_exp').value, pao, status:$('f_status').value, photo,
+    traits: TRAITS.filter((t,i)=>$('f_t'+i).checked),
     rank: editing && editing.cat===c && (editing.kind||'')===kind ? editing.rank : baseRank(c,kind)+Date.now()
   };
   $('save').disabled = true;
@@ -617,6 +652,7 @@ function cleanItem(p){
     && ['每天','長痘時','乾燥時','泛紅時'].includes(x.when) && isDate(x.opened) && isDate(x.exp)
     && (x.pao==='' || Number.isInteger(x.pao)) && ['使用中','試用中','暫停用'].includes(x.status)
     && ['','好用','想買','不適合'].includes(x.verdict) && isPhoto(x.photo) && Number.isFinite(x.rank));
+  if(p.traits!==undefined){ check(Array.isArray(p.traits) && p.traits.every(t=>TRAITS.includes(t))); x.traits = p.traits; }
   return x;
 }
 function cleanLog(l){
@@ -661,6 +697,7 @@ const CITIES = {
 let weatherRun = 0, weatherAt = 0;
 async function loadWeather(){
   const run = ++weatherRun, city = $('city').value, [lat, lon] = CITIES[city];
+  if(weather){ weather = null; renderRoutine(); }
   $('weatherNow').textContent = `${city} ・ 天氣查詢中…`;
   $('weatherTip').textContent = '';
   try{
@@ -672,6 +709,8 @@ async function loadWeather(){
     if(![temp,hum,max,min].every(Number.isFinite)) throw new Error('bad data');
     if(run !== weatherRun) return; // 已經改選別的縣市
     weatherAt = Date.now();
+    weather = {temp, hum};
+    renderRoutine();
     $('weatherNow').textContent = `${city} ${Math.round(temp)}°C ・ 濕度 ${hum}%`;
     const tips = [];
     if(hum < 60) tips.push('空氣偏乾，記得加強保濕。');

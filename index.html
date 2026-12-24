@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的保養櫃</title>
+<style>
+  :root{
+    --bg:#f7f3ef; --card:#fffdfb; --ink:#4a4245; --sub:#8d8286; --line:#e9e0da;
+    --rose:#b9858c; --rose-soft:#f4e2e2; --sage:#8fa595; --sage-soft:#e2ebe3;
+    --blue-soft:#dfe8ee; --butter:#f5ebd0; --lilac:#e8e0ee;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang TC",sans-serif;line-height:1.5}
+  .app{max-width:430px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+  h1{font-size:22px;margin:0}
+  h2{font-size:15px;margin:22px 0 10px;color:var(--rose)}
+  .sub{color:var(--sub);font-size:13px}
+  .demo{background:var(--butter);border-radius:12px;padding:8px 12px;font-size:12px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+  .row{display:flex;gap:10px;align-items:center}
+  .between{justify-content:space-between}
+  button,select{font:inherit;color:inherit}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px}
+  button.on{background:var(--rose);border-color:var(--rose);color:#fff}
+  button:disabled{opacity:.5;cursor:default}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:14px}
+  .seg button{flex:1;border:0}
+  .weather{background:var(--blue-soft);border-radius:18px;padding:12px 14px;margin-top:14px}
+  .alert{background:var(--rose-soft);border-radius:18px;padding:12px 14px;margin-top:10px;font-size:14px}
+  .step{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+  .num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--sage);color:#fff;display:grid;place-items:center;font-size:13px}
+  .pic{flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center}
+  .pic svg{width:30px;height:40px}
+  .info{flex:1;min-width:0}
+  .name{font-weight:600}
+  .move{display:flex;flex-direction:column;gap:4px}
+  .move button{padding:0 9px;font-size:12px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid .pic{width:100%;height:100px;margin-bottom:8px}
+  .grid .pic svg{width:44px;height:64px}
+  .tag{display:inline-block;background:var(--sage-soft);border-radius:999px;padding:1px 8px;font-size:11px;margin:4px 4px 0 0}
+  .tag.warn{background:var(--rose-soft)}
+  .tag.pause{background:var(--lilac)}
+  nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  nav div{max-width:430px;margin:0 auto;display:flex}
+  nav button{flex:1;border:0}
+  .hidden{display:none}
+  .empty{color:var(--sub);text-align:center;padding:24px}
+  .grid .open{display:block;width:100%;border:0;border-radius:0;padding:0;background:none;text-align:left}
+  .rate{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .rate button{padding:4px 10px;font-size:12px}
+  .tag.bad{background:#c4776f;color:#fff}
+  textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 10px;width:100%;margin-top:4px;resize:vertical}
+  .shot{width:72px;height:72px;border-radius:14px;object-fit:cover;flex:none}
+  .logcard{margin-top:10px}
+  .logcard .chips{margin-top:8px}
+  .logcard button{padding:4px 10px;font-size:12px}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;font-size:12px;overflow-wrap:anywhere}
+  .compare img{width:100%;aspect-ratio:3/4;object-fit:contain;background:var(--bg);border-radius:12px;display:block;margin-bottom:4px}
+  img.pic{object-fit:cover}
+  .grid img.pic{display:block}
+  .grid .card{text-align:left;border-radius:18px;padding:14px;min-width:0;overflow-wrap:anywhere}
+  .info{overflow-wrap:anywhere}
+  .primary{background:var(--rose);border-color:var(--rose);color:#fff}
+  label{display:block;font-size:13px;color:var(--sub);margin-top:12px}
+  input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 10px;width:100%;margin-top:4px;min-width:0}
+  .checks{display:flex;gap:18px;margin-top:6px}
+  .checks label{display:flex;align-items:center;gap:6px;margin:0;font-size:16px;color:var(--ink)}
+  .checks input{width:auto;margin:0}
+  #preview img{width:120px;height:120px;border-radius:14px;object-fit:cover;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="demo" id="notice">名稱標「（示範）」的產品是假資料。資料只存在這個瀏覽器裡，記得到「設定」下載備份。</div>
+
+  <section id="today">
+    <div class="row between">
+      <div><h1>我的保養櫃</h1><div class="sub" id="date"></div></div>
+    </div>
+    <div class="weather" aria-live="polite">
+      <div class="name" id="weatherNow">天氣查詢中…</div>
+      <div class="sub" id="weatherTip"></div>
+    </div>
+    <div id="alerts"></div>
+    <div class="seg" id="time"></div>
+    <h2>今天的皮膚狀況</h2>
+    <div class="chips" id="cond"></div>
+    <div id="routine"></div>
+  </section>
+
+  <section id="items" class="hidden">
+    <div class="row between"><h1>我的保養品</h1><button class="primary" id="add">＋ 新增</button></div>
+    <input id="search" type="search" placeholder="搜尋名稱" aria-label="搜尋名稱" style="margin-top:12px">
+    <h2>清單</h2>
+    <div class="chips" id="lists"></div>
+    <h2>分類</h2>
+    <div class="chips" id="cats"></div>
+    <div class="grid" id="list" style="margin-top:14px"></div>
+    <button id="clearDemo" style="margin-top:18px">移除全部示範產品</button>
+  </section>
+
+  <section id="edit" class="hidden">
+    <h1 id="formTitle">新增保養品</h1>
+    <form id="form" novalidate>
+      <label>照片（可拍照或從相簿選）<input type="file" id="f_photo" accept="image/*"></label>
+      <div id="preview"></div>
+      <label>名稱（必填）<input id="f_name" autocomplete="off"></label>
+      <label>分類<select id="f_cat"></select></label>
+      <label id="kindRow" class="hidden">卸妝類型<select id="f_kind"></select></label>
+      <label>擦的範圍<select id="f_area"><option>全臉</option><option>局部</option></select></label>
+      <label>使用時段</label>
+      <div class="checks"><label><input type="checkbox" id="f_am">早上</label><label><input type="checkbox" id="f_pm">晚上</label></div>
+      <label>什麼時候用<select id="f_when"><option>每天</option><option>長痘時</option><option>乾燥時</option><option>泛紅時</option></select></label>
+      <label>開封日（還沒開封就留空）<input type="date" id="f_opened"></label>
+      <label>瓶身效期（看不清楚就留空，會標「待補」）<input type="date" id="f_exp"></label>
+      <label>開封後幾個月內用完（瓶身 12M 就填 12）<input type="number" id="f_pao" inputmode="numeric" min="1" max="60"></label>
+      <label>狀態<select id="f_status"><option>使用中</option><option>試用中</option><option>暫停用</option></select></label>
+      <div class="alert hidden" id="formError" role="alert"></div>
+      <div class="chips" style="margin-top:16px">
+        <button class="primary" type="submit" id="save">儲存</button>
+        <button type="button" id="cancel">取消</button>
+        <button type="button" id="remove">刪除這筆</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="log" class="hidden">
+    <div class="row between"><h1>狀況紀錄</h1><button class="primary" id="addLog">＋ 新增</button></div>
+    <p class="sub">照片只存在這個裝置。勾兩筆有照片的紀錄可以並排比較；同樣的光線和角度比較看得出變化。</p>
+    <div class="card hidden" id="compare"></div>
+    <div id="logs"></div>
+  </section>
+
+  <section id="logedit" class="hidden">
+    <h1 id="logTitle">新增紀錄</h1>
+    <form id="logForm" novalidate>
+      <label>日期<input type="date" id="l_date"></label>
+      <label>照片（可拍照或從相簿選）<input type="file" id="l_photo" accept="image/*"></label>
+      <div id="logPreview"></div>
+      <label>當天狀況<select id="l_cond"><option>穩定</option><option>長痘</option><option>乾燥</option><option>泛紅</option></select></label>
+      <label>備註<textarea id="l_note" rows="3"></textarea></label>
+      <div class="alert hidden" id="logError" role="alert"></div>
+      <div class="chips" style="margin-top:16px">
+        <button class="primary" type="submit" id="logSave">儲存</button>
+        <button type="button" id="logCancel">取消</button>
+        <button type="button" id="logRemove">刪除這筆</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="setting" class="hidden">
+    <h1>設定</h1>
+    <h2>天氣地點</h2>
+    <div class="card"><select id="city" aria-label="天氣地點"></select>
+      <div class="sub" style="margin-top:8px">只會把所選縣市的座標傳給天氣服務。天氣資料來源：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>。</div></div>
+    <h2>資料備份</h2>
+    <div class="card">
+      <div class="chips"><button class="primary" id="backup">下載備份</button><button id="restore">匯入備份</button></div>
+      <input type="file" id="restoreFile" accept=".json,application/json" class="hidden">
+      <div class="sub" id="backupInfo" style="margin-top:8px"></div>
+      <div class="sub" style="margin-top:8px">備份檔包含照片（含臉部紀錄），請自己收好，不要傳給別人。匯入會加入備份裡的資料；同一筆會以備份內容覆蓋，其他資料保留。</div>
+    </div>
+  </section>
+</div>
+
+<nav id="nav"><div id="tabs"></div></nav>
+
+<script>
+const REMOVERS = ['眼唇卸妝液','卸妝油','卸妝膏','卸妝乳','卸妝水'];
+const CATS = ['卸妝','洗面','化妝水','面膜','精華','乳液・乳霜','防曬','藥膏・局部'];
+const COLORS = {'洗面':'#dfe8ee','化妝水':'#e2ebe3','精華':'#f5ebd0','乳液・乳霜':'#f4e2e2','防曬':'#f7e3d3','藥膏・局部':'#e8e0ee','面膜':'#d9ebe8','卸妝':'#e6e3f0'};
+// area：局部或全臉；time：am 早、pm 晚；when：適用狀況
+const DEMO = [
+  ['溫和洗面乳','洗面','全臉',['am','pm'],'每天','2026-09-01',12,'2028-03-01'],
+  ['局部修護膏','藥膏・局部','局部',['pm'],'長痘時','2026-11-10',6,'2027-10-01'],
+  ['痘痘貼','藥膏・局部','局部',['am','pm'],'長痘時','2026-12-01',12,'2028-01-01'],
+  ['保濕化妝水','化妝水','全臉',['am','pm'],'每天','2026-01-10',12,'2027-06-01'],
+  ['保濕面膜','面膜','全臉',['pm'],'乾燥時','2026-11-01',12,'2028-02-01'],
+  ['舒緩精華','精華','全臉',['pm'],'泛紅時','2026-10-15',6,'2027-08-01'],
+  ['清爽乳液','乳液・乳霜','全臉',['am','pm'],'每天','2026-08-20',12,'2027-12-01'],
+  ['加強保濕霜','乳液・乳霜','全臉',['pm'],'乾燥時','2026-07-01',6,'2027-09-01'],
+  ['日常防曬','防曬','全臉',['am'],'每天','2026-04-01',12,'2027-01-10'],
+  ['美白精華','精華','全臉',['pm'],'每天','2026-10-01',6,'2027-05-01','暫停用'],
+  ['眼唇卸妝液','卸妝','局部',['pm'],'每天','2026-11-01',6,'2028-01-01','使用中','眼唇卸妝液'],
+  ['卸妝油','卸妝','全臉',['pm'],'每天','2026-10-01',12,'2028-04-01','使用中','卸妝油'],
+  ['卸妝水','卸妝','全臉',['pm'],'每天','2026-09-15',12,'2027-11-01','使用中','卸妝水']
+];
+let lastBackup = 0, logs = [], picked = [], editingLog = null, logPhoto = '';
+const ORDER = ['洗面','藥膏・局部','化妝水','面膜','精華','乳液・乳霜','防曬'];
+const baseRank = (c, kind) => c==='卸妝' ? (kind==='眼唇卸妝液' ? -2e13 : -1e13) : ORDER.indexOf(c) * 1e13;
+let items = [], db = null, editing = null, photo = '';
+
+let time = 'am', conds = new Set(), cat = '全部', listName = '全部', tab = 'today';
+const $ = id => document.getElementById(id);
+
+const esc = t => String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const picture = p => p.photo ? `<img class="pic" src="${p.photo}" alt="">` : bottle(p.cat);
+
+// 存檔：使用瀏覽器內建的資料庫（IndexedDB），照片比較大也放得下
+function openDB(){
+  return new Promise((ok, fail)=>{
+    const req = indexedDB.open('skincare-cabinet', 2);
+    req.onupgradeneeded = ()=>{
+      const d = req.result, has = n => d.objectStoreNames.contains(n);
+      if(!has('items')) d.createObjectStore('items', {keyPath:'id'});
+      if(!has('meta')) d.createObjectStore('meta');
+      if(!has('logs')) d.createObjectStore('logs', {keyPath:'id'});
+    };
+    req.onblocked = ()=>alert('請關掉其他開著這個工具的分頁，再重新整理。');
+    req.onsuccess = ()=>{ req.result.onversionchange = ()=>req.result.close(); ok(req.result); };
+    req.onerror = ()=>fail(req.error);
+  });
+}
+function tx(store, mode, action){
+  return new Promise((ok, fail)=>{
+    const t = db.transaction(store, mode);
+    const req = action(t.objectStore(store));
+    t.oncomplete = ()=>ok(req && req.result);
+    t.onerror = t.onabort = ()=>fail(t.error);
+  });
+}
+const putItem = p => db ? tx('items','readwrite', s=>s.put(p)) : Promise.resolve();
+const deleteItem = id => db ? tx('items','readwrite', s=>s.delete(id)) : Promise.resolve();
+
+async function load(){
+  const demo = DEMO.map(([name,c,area,t,when,opened,pao,exp,status,kind], i)=>(
+    {id:'demo'+i, demo:true, name:name+'（示範）', cat:c, area, time:t, when, opened, pao, exp, status:status||'使用中', kind:kind||'', photo:'', rank:baseRank(c,kind)+i}));
+  try{
+    db = await openDB();
+    if(!await tx('meta','readonly', s=>s.get('seeded'))){
+      for(const p of demo) await putItem(p);
+      await tx('meta','readwrite', s=>s.put(true,'seeded'));
+      await tx('meta','readwrite', s=>s.put(true,'seeded-removers'));
+    }else if(!await tx('meta','readonly', s=>s.get('seeded-removers'))){
+      // 舊版已經開過：還留著示範產品的話，補上卸妝示範
+      if((await tx('items','readonly', s=>s.getAll())).some(p=>p.demo))
+        for(const p of demo.filter(p=>p.cat==='卸妝')) await putItem(p);
+      await tx('meta','readwrite', s=>s.put(true,'seeded-removers'));
+    }
+    items = await tx('items','readonly', s=>s.getAll());
+    logs = await tx('logs','readonly', s=>s.getAll());
+    lastBackup = await tx('meta','readonly', s=>s.get('lastBackup')) || 0;
+    const city = await tx('meta','readonly', s=>s.get('city'));
+    if(CITIES[city]) $('city').value = city;
+  }catch(e){
+    db = null; items = demo;
+    $('notice').textContent = '⚠️ 這個開啟方式沒辦法存檔，關掉後新增的資料會消失。';
+  }
+  render();
+  loadWeather();
+}
+
+const bottle = c => `<div class="pic" style="background:${COLORS[c]}"><svg viewBox="0 0 30 40" fill="#fffdfb" stroke="#8d8286" stroke-width="1.2"><rect x="10" y="2" width="10" height="7" rx="2"/><rect x="5" y="10" width="20" height="28" rx="6"/><path d="M9 22h12M9 27h8"/></svg></div>`;
+
+// 回傳還剩幾天；兩種日期都沒有就回傳 null（不猜）
+function daysLeft(p){
+  const ends = [];
+  if(p.exp) ends.push(new Date(p.exp+'T00:00:00'));
+  if(p.opened && p.pao){
+    const d = new Date(p.opened+'T00:00:00'), day = d.getDate();
+    d.setMonth(d.getMonth()+p.pao);
+    if(d.getDate()!==day) d.setDate(0); // 月底對齊，例如 1/31 加一個月是 2 月底
+    ends.push(d);
+  }
+  if(!ends.length) return null;
+  return Math.round((Math.min(...ends) - new Date().setHours(0,0,0,0))/86400000);
+}
+function expiryTag(p){
+  const d = daysLeft(p);
+  let t = p.exp ? '' : '<span class="tag pause">效期待補</span>';
+  if(d !== null && d < 0) t += '<span class="tag bad">已過期</span>';
+  else if(d !== null && d <= 30) t += `<span class="tag warn">${d} 天後到期</span>`;
+  return t;
+}
+function chips(el, labels, isOn, onClick){
+  el.innerHTML = '';
+  labels.forEach(([value,text])=>{
+    const b = document.createElement('button');
+    b.textContent = text;
+    if(isOn(value)) b.className = 'on';
+    b.onclick = ()=>{ onClick(value); render(); };
+    el.appendChild(b);
+  });
+}
+async function move(p, dir, group){
+  const other = group[group.indexOf(p)+dir];
+  if(!other) return;
+  [p.rank, other.rank] = [other.rank, p.rank];
+  render();
+  try{ await putItem(p); await putItem(other); }catch(e){ alert('順序沒有存成功，可能是空間不足。'); }
+}
+function renderRoutine(){
+  const today = sorted().filter(p => p.status!=='暫停用' && p.verdict!=='不適合' && !(daysLeft(p) < 0) && p.time.includes(time)
+    && (p.when==='每天' || conds.has(p.when)));
+  const groups = [
+    ['清潔', p=>['卸妝','洗面'].includes(p.cat)],
+    ['局部', p=>p.area==='局部' && !['卸妝','洗面'].includes(p.cat)],
+    ['全臉保養', p=>p.area==='全臉' && !['卸妝','洗面','防曬'].includes(p.cat)],
+    ['防曬', p=>p.cat==='防曬']
+  ];
+  const root = $('routine');
+  root.innerHTML = '';
+  let n = 0;
+  const either = p => p.cat==='卸妝' && p.kind!=='眼唇卸妝液';
+  const choices = today.filter(either).length;
+  let shared = 0;
+  groups.forEach(([title, test])=>{
+    const group = today.filter(test);
+    if(!group.length) return;
+    root.insertAdjacentHTML('beforeend', `<h2>${title}</h2>`);
+    group.forEach(p=>{
+      const el = document.createElement('div');
+      el.className = 'card step';
+      const pick = choices > 1 && either(p);
+      const num = pick ? (shared || (shared = ++n)) : ++n;
+      el.innerHTML = `<div class="num">${num}</div>${picture(p)}<div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${p.kind || p.cat} ・ ${p.when}</div>${pick?'<span class="tag pause">擇一</span>':''}${p.status==='試用中'?'<span class="tag">試用中</span>':''}${expiryTag(p)}</div>`;
+      if(group.length > 1){
+        const box = document.createElement('div');
+        box.className = 'move';
+        [[-1,'▲','往前移'],[1,'▼','往後移']].forEach(([dir,icon,label])=>{
+          const b = document.createElement('button');
+          b.textContent = icon;
+          b.setAttribute('aria-label', `${p.name}${label}`);
+          b.disabled = !group[group.indexOf(p)+dir];
+          b.onclick = ()=>move(p, dir, group);
+          box.appendChild(b);
+        });
+        el.appendChild(box);
+      }
+      root.appendChild(el);
+    });
+  });
+  if(time==='am' && !today.some(p=>p.cat==='防曬'))
+    root.insertAdjacentHTML('beforeend','<div class="alert">目前沒有可用的防曬（過期、暫停或不適合的不會列出）。</div>');
+}
+function render(){
+  chips($('time'), [['am','☀️ 早上'],['pm','🌙 晚上']], v=>v===time, v=>time=v);
+  chips($('cond'), [['長痘時','長痘'],['乾燥時','乾燥'],['泛紅時','泛紅']], v=>conds.has(v), v=>conds.has(v)?conds.delete(v):conds.add(v));
+  chips($('lists'), [['全部','全部'],['好用','好用'],['想買','想買'],['不適合','避開']], v=>v===listName, v=>listName=v);
+  chips($('cats'), ['全部',...CATS].map(c=>[c,c]), v=>v===cat, v=>cat=v);
+  chips($('tabs'), [['today','本日'],['items','保養品'],['log','記錄'],['setting','設定']], v=>v===tab, v=>{tab=v; scrollTo(0,0);});
+  ['today','items','edit','log','logedit','setting'].forEach(id=>$(id).classList.toggle('hidden', id!==tab));
+  $('nav').classList.toggle('hidden', tab==='edit' || tab==='logedit');
+
+  const soon = items.filter(p=>{const d=daysLeft(p); return p.verdict!=='不適合' && d!==null && d<=30;});
+  $('alerts').innerHTML = soon.length ? `<div class="alert"><b>到期提醒</b><br>${soon.map(p=>{const d=daysLeft(p); return `${esc(p.name)}：${d<0?'已過期':d+' 天後到期'}`;}).join('<br>')}</div>` : '';
+  const mine = logs.length || items.some(p=>!p.demo);
+  if(mine && Date.now()-lastBackup > 30*86400000)
+    $('alerts').insertAdjacentHTML('beforeend', `<div class="alert">${lastBackup?'超過 30 天沒備份了':'你還沒備份過'}，到「設定」按「下載備份」。</div>`);
+  $('backupInfo').textContent = lastBackup ? `上次下載備份：${new Date(lastBackup).toLocaleDateString('zh-TW')}` : '還沒下載過備份。';
+  renderRoutine();
+  renderList();
+  $('clearDemo').classList.toggle('hidden', !items.some(p=>p.demo));
+  renderLogs();
+}
+const sorted = () => [...items].sort((a,b)=>a.rank-b.rank);
+
+function renderList(){
+  const q = $('search').value.trim().toLowerCase();
+  const shown = sorted().filter(p=>(cat==='全部' || p.cat===cat) && (listName==='全部' || p.verdict===listName) && p.name.toLowerCase().includes(q));
+  const list = $('list');
+  list.innerHTML = shown.length ? '' : '<div class="empty">沒有符合的產品</div>';
+  shown.forEach(p=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    const open = document.createElement('button');
+    open.className = 'open';
+    open.innerHTML = `${picture(p)}<div class="name">${esc(p.name)}</div><div class="sub">${p.kind || p.cat} ・ ${p.area}</div>`;
+    open.onclick = ()=>openForm(p);
+    card.appendChild(open);
+    const verdictTag = {'好用':'<span class="tag">👍 好用</span>', '想買':'<span class="tag">適合，想買</span>', '不適合':'<span class="tag bad">不適合</span>'}[p.verdict] || '';
+    card.insertAdjacentHTML('beforeend', `<span class="tag ${p.status==='暫停用'?'pause':''}">${p.status}</span>${verdictTag}${expiryTag(p)}`);
+    const rate = document.createElement('div');
+    rate.className = 'rate';
+    const good = p.status==='試用中' ? ['想買','適合，想買'] : ['好用','好用'];
+    [good, ['不適合','不適合']].forEach(([value,text])=>{
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.setAttribute('aria-pressed', p.verdict===value);
+      b.setAttribute('aria-label', `${p.name}：${text}`);
+      if(p.verdict===value) b.className = 'on';
+      b.onclick = ()=>rateItem(p, value);
+      rate.appendChild(b);
+    });
+    card.appendChild(rate);
+    list.appendChild(card);
+  });
+}
+// 再按一次同一個按鈕就取消
+async function rateItem(p, value){
+  const before = p.verdict || '';
+  p.verdict = before===value ? '' : value;
+  try{ await putItem(p); }
+  catch(err){ p.verdict = before; alert('沒有存成功，可能是空間不足。'); }
+  render();
+}
+
+function showPhoto(){
+  $('preview').innerHTML = photo ? `<img src="${photo}" alt="目前的照片">` : '';
+}
+function openForm(p){
+  editing = p || null;
+  $('form').reset();
+  $('formTitle').textContent = p ? '修改保養品' : '新增保養品';
+  $('remove').classList.toggle('hidden', !p);
+  $('formError').classList.add('hidden');
+  $('save').disabled = false;
+  const v = p || {name:'', cat:'洗面', area:'全臉', time:['am','pm'], when:'每天', opened:'', exp:'', pao:'', status:'使用中', photo:''};
+  ['name','cat','area','when','opened','exp','pao','status'].forEach(k=>$('f_'+k).value = v[k] || '');
+  $('f_am').checked = v.time.includes('am');
+  $('f_pm').checked = v.time.includes('pm');
+  $('f_kind').value = v.kind || REMOVERS[1];
+  $('kindRow').classList.toggle('hidden', v.cat!=='卸妝');
+  photo = v.photo; showPhoto();
+  tab = 'edit'; render(); scrollTo(0,0);
+}
+function formError(text){
+  $('formError').textContent = text;
+  $('formError').classList.remove('hidden');
+}
+// 照片縮到最長邊 800 像素，節省手機空間
+function shrink(file){
+  return new Promise((ok, fail)=>{
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = ()=>{
+      const k = Math.min(1, 800/Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); fail(); };
+    img.src = url;
+  });
+}
+$('f_photo').onchange = async e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  $('save').disabled = true;
+  try{ photo = await shrink(file); showPhoto(); }
+  catch(err){ formError('這張照片讀不出來，換一張試試。'); }
+  $('save').disabled = false;
+};
+// 換分類時帶入常見的預設值，之後仍可改
+$('f_cat').onchange = ()=>{
+  const c = $('f_cat').value;
+  $('f_area').value = c==='藥膏・局部' ? '局部' : '全臉';
+  $('kindRow').classList.toggle('hidden', c!=='卸妝');
+  if(c==='卸妝') setKindArea();
+  $('f_am').checked = c!=='面膜' && c!=='卸妝';
+  $('f_pm').checked = c!=='防曬';
+};
+const setKindArea = ()=>{ $('f_area').value = $('f_kind').value==='眼唇卸妝液' ? '局部' : '全臉'; };
+$('f_kind').onchange = setKindArea;
+$('form').onsubmit = async e=>{
+  e.preventDefault();
+  const name = $('f_name').value.trim();
+  const t = ['am','pm'].filter(k=>$('f_'+k).checked);
+  const paoText = $('f_pao').value, pao = paoText ? Number(paoText) : '';
+  if(!name) return formError('請填名稱。');
+  if(!t.length) return formError('使用時段至少勾一個。');
+  if(paoText && !(Number.isInteger(pao) && pao>=1 && pao<=60)) return formError('開封後月數請填 1 到 60 的整數。');
+  const c = $('f_cat').value;
+  const kind = c==='卸妝' ? $('f_kind').value : '';
+  const item = {
+    id: editing ? editing.id : String(Date.now()),
+    demo: false, verdict: editing ? editing.verdict || '' : '', name, cat:c, kind, area:$('f_area').value, time:t, when:$('f_when').value,
+    opened:$('f_opened').value, exp:$('f_exp').value, pao, status:$('f_status').value, photo,
+    rank: editing && editing.cat===c && (editing.kind||'')===kind ? editing.rank : baseRank(c,kind)+Date.now()
+  };
+  $('save').disabled = true;
+  try{ await putItem(item); }
+  catch(err){ $('save').disabled = false; return formError('沒有存成功，可能是空間不足。'); }
+  items = items.filter(p=>p.id!==item.id).concat(item);
+  tab = 'items'; render(); scrollTo(0,0);
+};
+$('cancel').onclick = ()=>{ tab = 'items'; render(); };
+$('add').onclick = ()=>openForm();
+$('search').oninput = renderList;
+$('remove').onclick = async ()=>{
+  if(!confirm(`要刪除「${editing.name}」嗎？刪掉後無法復原。`)) return;
+  try{ await deleteItem(editing.id); }catch(err){ return formError('沒有刪除成功。'); }
+  items = items.filter(p=>p.id!==editing.id);
+  tab = 'items'; render();
+};
+$('clearDemo').onclick = async ()=>{
+  if(!confirm('要移除全部示範產品嗎？你自己新增的會留著。')) return;
+  try{ for(const p of items.filter(p=>p.demo)) await deleteItem(p.id); }
+  catch(err){ return alert('沒有移除成功。'); }
+  items = items.filter(p=>!p.demo);
+  render();
+};
+// 狀況紀錄
+const sortedLogs = () => [...logs].sort((a,b)=>b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+function renderLogs(){
+  const box = $('logs');
+  box.innerHTML = logs.length ? '' : '<div class="empty">還沒有紀錄，按「＋ 新增」開始。</div>';
+  sortedLogs().forEach(l=>{
+    const card = document.createElement('div');
+    card.className = 'card logcard';
+    card.innerHTML = `<div class="row">${l.photo?`<img class="shot" src="${l.photo}" alt="${esc(l.date)} 的照片">`:''}<div class="info"><div class="name">${esc(l.date)} ・ ${esc(l.cond)}</div><div class="sub">${esc(l.note)}</div></div></div><div class="chips"></div>`;
+    const actions = card.querySelector('.chips');
+    const button = (text, onClick)=>{
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.setAttribute('aria-label', `${l.date} ${text}`);
+      b.onclick = onClick;
+      actions.appendChild(b);
+      return b;
+    };
+    button('修改', ()=>openLog(l));
+    if(l.photo){
+      const on = picked.includes(l.id);
+      const b = button(on?'✓ 比較中':'加入比較', ()=>{
+        picked = on ? picked.filter(id=>id!==l.id) : [...picked, l.id].slice(-2);
+        renderLogs();
+      });
+      if(on) b.className = 'on';
+    }
+    box.appendChild(card);
+  });
+  const two = sortedLogs().filter(l=>picked.includes(l.id)).reverse(); // 舊的在左
+  $('compare').classList.toggle('hidden', two.length!==2);
+  $('compare').innerHTML = two.length!==2 ? '' : `<div class="name">並排比較</div><div class="compare">${two.map(l=>`<div><img src="${l.photo}" alt="${esc(l.date)} 的照片"><b>${esc(l.date)} ・ ${esc(l.cond)}</b><div class="sub">${esc(l.note)}</div></div>`).join('')}</div>`;
+}
+const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+function showLogPhoto(){
+  $('logPreview').innerHTML = logPhoto ? `<img class="shot" src="${logPhoto}" alt="目前的照片" style="margin-top:8px;width:120px;height:120px">` : '';
+}
+function openLog(l){
+  editingLog = l || null;
+  $('logForm').reset();
+  $('logTitle').textContent = l ? '修改紀錄' : '新增紀錄';
+  $('logRemove').classList.toggle('hidden', !l);
+  $('logError').classList.add('hidden');
+  $('logSave').disabled = false;
+  $('l_date').value = l ? l.date : todayISO();
+  $('l_cond').value = l ? l.cond : '穩定';
+  $('l_note').value = l ? l.note : '';
+  logPhoto = l ? l.photo : ''; showLogPhoto();
+  tab = 'logedit'; render(); scrollTo(0,0);
+}
+function logError(text){
+  $('logError').textContent = text;
+  $('logError').classList.remove('hidden');
+}
+$('l_photo').onchange = async e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  $('logSave').disabled = true;
+  try{ logPhoto = await shrink(file); showLogPhoto(); }
+  catch(err){ logError('這張照片讀不出來，換一張試試。'); }
+  $('logSave').disabled = false;
+};
+$('logForm').onsubmit = async e=>{
+  e.preventDefault();
+  const date = $('l_date').value, note = $('l_note').value.trim();
+  if(!date) return logError('請填日期。');
+  if(!logPhoto && !note) return logError('照片或備註至少要有一項。');
+  const l = {id: editingLog ? editingLog.id : String(Date.now()), date, note, cond:$('l_cond').value, photo:logPhoto};
+  $('logSave').disabled = true;
+  try{ if(db) await tx('logs','readwrite', s=>s.put(l)); }
+  catch(err){ $('logSave').disabled = false; return logError('沒有存成功，可能是空間不足。'); }
+  logs = logs.filter(x=>x.id!==l.id).concat(l);
+  tab = 'log'; render(); scrollTo(0,0);
+};
+$('addLog').onclick = ()=>openLog();
+$('logCancel').onclick = ()=>{ tab = 'log'; render(); };
+$('logRemove').onclick = async ()=>{
+  if(!confirm(`要刪除 ${editingLog.date} 的紀錄嗎？照片會一起刪掉，無法復原。`)) return;
+  try{ if(db) await tx('logs','readwrite', s=>s.delete(editingLog.id)); }
+  catch(err){ return logError('沒有刪除成功。'); }
+  logs = logs.filter(x=>x.id!==editingLog.id);
+  picked = picked.filter(id=>id!==editingLog.id);
+  tab = 'log'; render();
+};
+
+// 備份與匯入
+$('backup').onclick = async ()=>{
+  const data = {app:'skincare-cabinet', version:1, savedAt:new Date().toISOString(), items, logs};
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
+  a.download = `保養櫃備份_${todayISO()}.json`;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
+  lastBackup = Date.now();
+  try{ if(db) await tx('meta','readwrite', s=>s.put(lastBackup,'lastBackup')); }catch(e){}
+  render();
+};
+
+// 匯入前逐欄檢查，格式不對就整份不收
+function check(ok){ if(!ok) throw new Error('bad file'); }
+const isText = v => typeof v==='string';
+const isDate = v => v==='' || /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isPhoto = v => v==='' || /^data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]*$/.test(v);
+function cleanItem(p){
+  const x = {id:p.id, demo:p.demo===true, name:p.name, cat:p.cat, kind:p.kind||'', area:p.area, time:p.time, when:p.when,
+    opened:p.opened, exp:p.exp, pao:p.pao, status:p.status, verdict:p.verdict||'', photo:p.photo, rank:p.rank};
+  check(isText(x.id) && isText(x.name) && CATS.includes(x.cat) && ['',...REMOVERS].includes(x.kind)
+    && ['全臉','局部'].includes(x.area) && Array.isArray(x.time) && x.time.every(t=>t==='am'||t==='pm')
+    && ['每天','長痘時','乾燥時','泛紅時'].includes(x.when) && isDate(x.opened) && isDate(x.exp)
+    && (x.pao==='' || Number.isInteger(x.pao)) && ['使用中','試用中','暫停用'].includes(x.status)
+    && ['','好用','想買','不適合'].includes(x.verdict) && isPhoto(x.photo) && Number.isFinite(x.rank));
+  return x;
+}
+function cleanLog(l){
+  const x = {id:l.id, date:l.date, note:l.note, cond:l.cond, photo:l.photo};
+  check(isText(x.id) && x.date!=='' && isDate(x.date) && isText(x.note) && ['穩定','長痘','乾燥','泛紅'].includes(x.cond) && isPhoto(x.photo));
+  return x;
+}
+$('restore').onclick = ()=>$('restoreFile').click();
+$('restoreFile').onchange = async e=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  let newItems, newLogs;
+  try{
+    const data = JSON.parse(await file.text());
+    check(data.app==='skincare-cabinet' && data.version===1 && Array.isArray(data.items) && Array.isArray(data.logs));
+    newItems = data.items.map(cleanItem); newLogs = data.logs.map(cleanLog);
+  }catch(err){ return alert('這不是可用的保養櫃備份檔，沒有匯入任何資料。'); }
+  if(!confirm(`要匯入 ${newItems.length} 個產品、${newLogs.length} 筆紀錄嗎？同一筆會以備份內容覆蓋。`)) return;
+  try{
+    if(db) await new Promise((ok, fail)=>{ // 一次寫入，中途失敗就全部不算
+      const t = db.transaction(['items','logs'], 'readwrite');
+      newItems.forEach(p=>t.objectStore('items').put(p));
+      newLogs.forEach(l=>t.objectStore('logs').put(l));
+      t.oncomplete = ok; t.onerror = t.onabort = ()=>fail(t.error);
+    });
+  }catch(err){ return alert('匯入失敗，可能是空間不足。'); }
+  const merge = (old, add) => [...new Map([...old, ...add].map(x=>[x.id, x])).values()];
+  items = merge(items, newItems); logs = merge(logs, newLogs);
+  render();
+  alert('匯入完成。');
+};
+
+// 天氣：用各縣市政府附近的座標查詢
+const CITIES = {
+  '台北市':[25.04,121.56],'新北市':[25.01,121.47],'基隆市':[25.13,121.74],'桃園市':[24.99,121.30],'新竹市':[24.81,120.97],
+  '新竹縣':[24.84,121.01],'苗栗縣':[24.56,120.82],'台中市':[24.16,120.65],'彰化縣':[24.08,120.54],'南投縣':[23.91,120.68],
+  '雲林縣':[23.71,120.54],'嘉義市':[23.48,120.45],'嘉義縣':[23.46,120.33],'台南市':[22.99,120.18],'高雄市':[22.62,120.31],
+  '屏東縣':[22.68,120.49],'宜蘭縣':[24.73,121.76],'花蓮縣':[23.99,121.60],'台東縣':[22.76,121.14],'澎湖縣':[23.57,119.58],
+  '金門縣':[24.44,118.32],'連江縣':[26.16,119.95]
+};
+let weatherRun = 0, weatherAt = 0;
+async function loadWeather(){
+  const run = ++weatherRun, city = $('city').value, [lat, lon] = CITIES[city];
+  $('weatherNow').textContent = `${city} ・ 天氣查詢中…`;
+  $('weatherTip').textContent = '';
+  try{
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FTaipei&forecast_days=1`, {signal:AbortSignal.timeout(8000)});
+    if(!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    const temp = d.current.temperature_2m, hum = d.current.relative_humidity_2m;
+    const max = d.daily.temperature_2m_max[0], min = d.daily.temperature_2m_min[0];
+    if(![temp,hum,max,min].every(Number.isFinite)) throw new Error('bad data');
+    if(run !== weatherRun) return; // 已經改選別的縣市
+    weatherAt = Date.now();
+    $('weatherNow').textContent = `${city} ${Math.round(temp)}°C ・ 濕度 ${hum}%`;
+    const tips = [];
+    if(hum < 60) tips.push('空氣偏乾，記得加強保濕。');
+    if(max - min >= 8) tips.push('今天溫差大，留意換季不適。');
+    $('weatherTip').textContent = `今天 ${Math.round(min)}–${Math.round(max)}°C。${tips.join('')}`;
+  }catch(err){
+    if(run !== weatherRun) return;
+    weatherAt = 0;
+    $('weatherNow').textContent = `${city} ・ 天氣暫時查不到`;
+    $('weatherTip').textContent = '請確認網路，其他功能照常使用。';
+  }
+}
+$('city').onchange = async ()=>{
+  loadWeather();
+  try{ if(db) await tx('meta','readwrite', s=>s.put($('city').value,'city')); }catch(e){}
+};
+// 回到工具時，資料超過 30 分鐘就重查
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && Date.now()-weatherAt > 1800000) loadWeather(); });
+Object.keys(CITIES).forEach(c=>$('city').add(new Option(c)));
+
+REMOVERS.forEach(k=>$('f_kind').add(new Option(k)));
+CATS.forEach(c=>$('f_cat').add(new Option(c)));
+$('date').textContent = new Date().toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'long'});
+load();
+</script>
+</body>
+</html>

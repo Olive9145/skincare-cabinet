@@ -105,7 +105,13 @@
   <section id="edit" class="hidden">
     <h1 id="formTitle">新增保養品</h1>
     <form id="form" novalidate>
-      <label>照片（可拍照或從相簿選）<input type="file" id="f_photo" accept="image/*"></label>
+      <label>照片</label>
+      <div class="chips" style="margin-top:6px">
+        <button type="button" class="pick" data-for="f_camera">📷 拍照</button>
+        <button type="button" class="pick" data-for="f_photo">從相簿選</button>
+      </div>
+      <input type="file" id="f_camera" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="f_photo" accept="image/*" class="hidden">
       <div id="preview"></div>
       <label>名稱（必填）<input id="f_name" autocomplete="off"></label>
       <label>分類<select id="f_cat"></select></label>
@@ -138,7 +144,13 @@
     <h1 id="logTitle">新增紀錄</h1>
     <form id="logForm" novalidate>
       <label>日期<input type="date" id="l_date"></label>
-      <label>照片（可拍照或從相簿選）<input type="file" id="l_photo" accept="image/*"></label>
+      <label>照片</label>
+      <div class="chips" style="margin-top:6px">
+        <button type="button" class="pick" data-for="l_camera">📷 拍照</button>
+        <button type="button" class="pick" data-for="l_photo">從相簿選</button>
+      </div>
+      <input type="file" id="l_camera" accept="image/*" capture="user" class="hidden">
+      <input type="file" id="l_photo" accept="image/*" class="hidden">
       <div id="logPreview"></div>
       <label>當天狀況<select id="l_cond"><option>穩定</option><option>長痘</option><option>乾燥</option><option>泛紅</option></select></label>
       <label>備註<textarea id="l_note" rows="3"></textarea></label>
@@ -170,8 +182,8 @@
 
 <script>
 const REMOVERS = ['眼唇卸妝液','卸妝油','卸妝膏','卸妝乳','卸妝水'];
-const CATS = ['卸妝','洗面','化妝水','面膜','精華','乳液・乳霜','防曬','藥膏・局部'];
-const COLORS = {'洗面':'#dfe8ee','化妝水':'#e2ebe3','精華':'#f5ebd0','乳液・乳霜':'#f4e2e2','防曬':'#f7e3d3','藥膏・局部':'#e8e0ee','面膜':'#d9ebe8','卸妝':'#e6e3f0'};
+const CATS = ['卸妝','洗面','化妝水','面膜','精華','眼霜','乳液・乳霜','防曬','藥膏・局部'];
+const COLORS = {'洗面':'#dfe8ee','化妝水':'#e2ebe3','精華':'#f5ebd0','乳液・乳霜':'#f4e2e2','防曬':'#f7e3d3','藥膏・局部':'#e8e0ee','面膜':'#d9ebe8','卸妝':'#e6e3f0','眼霜':'#f3e6da'};
 // area：局部或全臉；time：am 早、pm 晚；when：適用狀況
 const DEMO = [
   ['溫和洗面乳','洗面','全臉',['am','pm'],'每天','2026-09-01',12,'2028-03-01'],
@@ -190,7 +202,7 @@ const DEMO = [
 ];
 let lastBackup = 0, logs = [], picked = [], editingLog = null, logPhoto = '';
 const ORDER = ['洗面','藥膏・局部','化妝水','面膜','精華','乳液・乳霜','防曬'];
-const baseRank = (c, kind) => c==='卸妝' ? (kind==='眼唇卸妝液' ? -2e13 : -1e13) : ORDER.indexOf(c) * 1e13;
+const baseRank = (c, kind) => c==='卸妝' ? (kind==='眼唇卸妝液' ? -2e13 : -1e13) : (c==='眼霜' ? ORDER.indexOf('精華')+0.5 : ORDER.indexOf(c)) * 1e13;
 let items = [], db = null, editing = null, photo = '';
 
 let time = 'am', conds = new Set(), cat = '全部', listName = '全部', tab = 'today';
@@ -297,8 +309,8 @@ function renderRoutine(){
     && (p.when==='每天' || conds.has(p.when)));
   const groups = [
     ['清潔', p=>['卸妝','洗面'].includes(p.cat)],
-    ['局部', p=>p.area==='局部' && !['卸妝','洗面'].includes(p.cat)],
-    ['全臉保養', p=>p.area==='全臉' && !['卸妝','洗面','防曬'].includes(p.cat)],
+    ['局部', p=>p.area==='局部' && !['卸妝','洗面','眼霜'].includes(p.cat)],
+    ['全臉保養', p=>(p.area==='全臉' || p.cat==='眼霜') && !['卸妝','洗面','防曬'].includes(p.cat)],
     ['防曬', p=>p.cat==='防曬']
   ];
   const root = $('routine');
@@ -437,7 +449,7 @@ function shrink(file){
     img.src = url;
   });
 }
-$('f_photo').onchange = async e=>{
+$('f_camera').onchange = $('f_photo').onchange = async e=>{
   const file = e.target.files[0];
   if(!file) return;
   $('save').disabled = true;
@@ -448,7 +460,7 @@ $('f_photo').onchange = async e=>{
 // 換分類時帶入常見的預設值，之後仍可改
 $('f_cat').onchange = ()=>{
   const c = $('f_cat').value;
-  $('f_area').value = c==='藥膏・局部' ? '局部' : '全臉';
+  $('f_area').value = c==='藥膏・局部' || c==='眼霜' ? '局部' : '全臉';
   $('kindRow').classList.toggle('hidden', c!=='卸妝');
   if(c==='卸妝') setKindArea();
   $('f_am').checked = c!=='面膜' && c!=='卸妝';
@@ -548,7 +560,7 @@ function logError(text){
   $('logError').textContent = text;
   $('logError').classList.remove('hidden');
 }
-$('l_photo').onchange = async e=>{
+$('l_camera').onchange = $('l_photo').onchange = async e=>{
   const file = e.target.files[0];
   if(!file) return;
   $('logSave').disabled = true;
@@ -681,6 +693,11 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && Date.
 Object.keys(CITIES).forEach(c=>$('city').add(new Option(c)));
 
 REMOVERS.forEach(k=>$('f_kind').add(new Option(k)));
+document.querySelectorAll('.pick').forEach(b=>b.onclick = ()=>{
+  const input = $(b.dataset.for);
+  input.value = ''; // 同一張照片也能再選一次
+  input.click();
+});
 CATS.forEach(c=>$('f_cat').add(new Option(c)));
 $('date').textContent = new Date().toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'long'});
 load();

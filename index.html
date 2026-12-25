@@ -81,7 +81,7 @@
 </head>
 <body>
 <div class="app">
-  <div class="demo" id="notice">名稱標「（示範）」的產品是假資料。資料只存在這個瀏覽器裡，記得到「設定」下載備份。</div>
+  <div class="demo hidden" id="notice" role="alert"></div>
 
   <section id="today">
     <div class="row between">
@@ -291,6 +291,7 @@ async function load(){
   }catch(e){
     db = null; items = demo;
     $('notice').textContent = '⚠️ 這個開啟方式沒辦法存檔，關掉後新增的資料會消失。';
+    $('notice').classList.remove('hidden');
   }
   render();
   loadWeather();
